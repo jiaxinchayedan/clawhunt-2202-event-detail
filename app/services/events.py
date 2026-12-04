@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.iam.base import Viewer
 from app.models.event import Event, EventSignup
 from app.schemas.event import AgendaItem, EventDetail, Guest, MySignup, Recap
-from app.services.redact import redact_contact_text
+from app.services.redact import redact_contact_text, redact_html_text
 from app.services.sanitize import sanitize_html, validate_media_url
 from app.services.signup_state import decide_signup_state, remaining_seats
 
@@ -111,7 +111,7 @@ def build_event_detail(
         and event.recap_published
         and event.recap_html
     ):
-        recap_html = redact_contact_text(sanitize_html(event.recap_html).strip())
+        recap_html = redact_html_text(sanitize_html(event.recap_html)).strip()
         if recap_html:
             recap = Recap(html=recap_html)
 
@@ -120,7 +120,7 @@ def build_event_detail(
         title=redact_contact_text(event.title) or "",
         cover_url=validate_media_url(event.cover_url),
         gallery=_clean_gallery(event.gallery),
-        detail_html=redact_contact_text(sanitize_html(event.detail_html)) or "",
+        detail_html=redact_html_text(sanitize_html(event.detail_html)) or "",
         start_at=event.start_at,
         end_at=event.end_at,
         signup_start_at=event.signup_start_at,

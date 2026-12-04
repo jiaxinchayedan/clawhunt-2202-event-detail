@@ -10,13 +10,18 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.event import EventDetail, Guest
+from app.services.redact import redact_html_text
 from fixtures.seed_demo import make_event, make_signup
 
 BANNED_KEY_PARTS = ("phone", "mobile", "email", "wechat")
-PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
+PHONE_RE = re.compile(
+    r"(?<!\d)(?:\+?86[-\s]?)?1[3-9]\d(?:[-\s]?\d{4}){2}(?!\d)"
+)
+LANDLINE_RE = re.compile(r"(?<!\d)0\d{2,3}[-\s]?\d{7,8}(?!\d)")
+SERVICE_RE = re.compile(r"(?<!\d)400[-\s]?\d{3}[-\s]?\d{4}(?!\d)")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 WECHAT_RE = re.compile(
-    r"(?:wechat|weixin|微信)\s*[:：=]?\s*[A-Za-z][A-Za-z0-9_-]{4,}", re.I
+    r"(?:微信号|微信|wechat|weixin|wx)\s*[:：=]?\s*[A-Za-z][A-Za-z0-9_-]{4,}", re.I
 )
 
 
@@ -82,18 +87,35 @@ def test_free_text_contacts_are_redacted(db, client, clock):
         id=uuid.uuid4(),
         title="虚构活动 13800000003",
         venue_name="场地 13800000004",
-        venue_note="邮箱 boss@example.test；微信: demo_wx_123",
+        venue_note="邮箱 boss@example.test；微信号 abc12345；电话 +8613800000010；备用 138-0000-0009；座机 021-12345678；服务热线 400-800-1234",
         guests=[{"name": "嘉宾 13800000005", "title": "微信: guest_wx_123"}],
         agenda=[{"time": "14:00", "topic": "联系 13800000006"}],
-        detail_html="<p>报名联系 13800000007 或 boss2@example.test</p>",
+        detail_html=(
+            "<p>报名联系 13800000007 或 boss2@example.test</p>"
+            '<img src="https://cdn.example.test/asset-20261204.png">'
+        ),
     )
     body = client.get(f"/api/mini/events/{event.id}").json()
     text = json.dumps(body, ensure_ascii=False)
     assert not PHONE_RE.search(text)
+    assert not LANDLINE_RE.search(text)
+    assert not SERVICE_RE.search(text)
     assert not EMAIL_RE.search(text)
     assert not WECHAT_RE.search(text)
     assert "[联系方式已隐藏]" in text
     assert "虚构活动" in body["title"]
+    assert 'https://cdn.example.test/asset-20261204.png' in body["detail_html"]
+
+
+def test_redact_html_preserves_attributes():
+    html = (
+        "<p>联系 13800000007</p>"
+        '<img src="https://cdn.example.test/13800000008.png">'
+    )
+    cleaned = redact_html_text(html)
+    assert "13800000007" not in cleaned
+    assert "[联系方式已隐藏]" in cleaned
+    assert 'src="https://cdn.example.test/13800000008.png"' in cleaned
 
 
 def test_guest_schema_rejects_extra_contact_fields():

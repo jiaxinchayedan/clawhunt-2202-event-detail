@@ -163,7 +163,7 @@ python -m pytest -q
 实测结果（2026-12-04）：
 
 ```text
-79 passed, 1 warning in 6.22s
+80 passed, 1 warning
 ```
 
 1 条 warning 来自当前环境 starlette 对 httpx 的兼容提示，不影响测试结果。完整测试输出、依赖版本与运行环境见 [RESULTS.md](RESULTS.md)。
@@ -173,7 +173,7 @@ python -m pytest -q
 | `tests/test_signup_state.py` | 39 | 10 种状态各至少 1 例、状态集合全覆盖、10 条中文文案字面断言、8 组优先级冲突、当秒边界、拒绝后重报、未知 access_level 视为非公开、public 大小写不敏感、未知报名状态视为无有效报名 |
 | `tests/test_sanitize.py` | 15 | script/onerror/javascript:/data:/iframe/style/注释/实体转义、HTML 注释夹带 onerror 反例、全部 on* 事件属性、实体编码与双重编码、自闭合 script 与未闭合 embed 不吞正文、控制字符 src、私网/localhost/带凭据 URL 拒绝、九标签精确输出 |
 | `tests/test_events_detail.py` | 14 | 三类 404、字段、名额、候补、need_auth、recap 四种缺失条件、读取时清洗、媒体 URL 校验、拒绝后重报的接口级 last_reject_note |
-| `tests/test_no_pii.py` | 4 | 递归键检查、值层电话/邮箱/微信正则扫描、自由文本联系方式脱敏、Guest 与 EventDetail 的 extra=forbid |
+| `tests/test_no_pii.py` | 5 | 递归键检查、值层电话/邮箱/微信正则扫描、自由文本联系方式脱敏、HTML 只替换文本节点且保留 img src、Guest 与 EventDetail 的 extra=forbid |
 | `tests/test_migrations.py` | 2 | upgrade → downgrade -1 → upgrade、七字段与业务列 |
 | `tests/test_contract.py` | 5 | 字段集合、ISO 8601 偏移、候补序号、嘉宾/议程形状、非 local 环境 IAM stub 失败关闭 |
 
@@ -184,7 +184,7 @@ python -m pytest -q
 | 1. 决策表中 10 种 signup_state 各至少 1 个测试用例，全部通过 | `python -m pytest -q tests/test_signup_state.py` | `39 passed`；`test_cases_cover_all_ten_states` 断言用例集合等于 10 态枚举集合 |
 | 2. detail_html 中注入的 script 标签与 onerror 属性被清洗掉（有测试） | `python -m pytest -q tests/test_sanitize.py` | `15 passed`；断言 `<script`、`onerror`、`javascript:`、`data:`、`on*=` 均不出现 |
 | 3. 未发布、已软删除或其他 site 的活动返回 404（有测试） | `python -m pytest -q tests/test_events_detail.py` | `14 passed`；三类响应均为 404 且 `error_code=EVENT_NOT_FOUND`，三者响应体相等 |
-| 4. 响应 JSON 递归检查不含 phone、mobile、email、wechat 键（有测试） | `python -m pytest -q tests/test_no_pii.py` | `4 passed`；递归键路径与四个禁用片段交集为空，且响应不含种子数据中的电话/邮箱/微信号 |
+| 4. 响应 JSON 递归检查不含 phone、mobile、email、wechat 键（有测试） | `python -m pytest -q tests/test_no_pii.py` | `5 passed`；递归键路径与四个禁用片段交集为空，且响应不含种子数据中的电话/邮箱/微信号 |
 
 ## 关键设计
 
@@ -218,7 +218,7 @@ python -m pytest -q
 ### 安全与运行边界
 
 - 媒体 URL（`cover_url`、`gallery`、嘉宾头像、`img[src]`）只接受 `http/https` 公共主机；`javascript:`、`data:`、`localhost`（含末尾点）、短写/十进制/十六进制/八进制 IP、私网/回环/链路本地 IP、带用户名密码的 URL 一律丢弃。这里只做字面量校验，不做 DNS 解析，因此无法识别解析到私网的域名。
-- 自由文本（标题、场地、嘉宾姓名/头衔、议程主题、`detail_html`、`recap.html`、`last_reject_note`）中的 11 位手机号（1[3-9] 开头）、邮箱、`微信/wechat/weixin/wx:` 账号会替换为 `[联系方式已隐藏]`，覆盖“联系方式出现在值里”而不只是键名的情况；脱敏是保守替换，含手机号形态数字的 URL 也会被替换。
+- 自由文本（标题、场地、嘉宾姓名/头衔、议程主题、`detail_html`、`recap.html`、`last_reject_note`）中的 手机号（含 +86 前缀、空格/短横线分隔）、座机（0 开头区号）、400 号码、邮箱、`微信号/微信/wechat/weixin/wx` 账号会替换为 `[联系方式已隐藏]`，覆盖“联系方式出现在值里”而不只是键名的情况；HTML 只替换文本节点，`img src` 等标签属性保持原样。全角数字、括号区号等变体不在自动脱敏范围，需运营录入规范兜底。
 - `app/iam/stub.py` 仅允许 `APP_ENV=local/test`；其他环境 `get_viewer` 直接抛错，避免演示令牌进入生产。`X-Site-Id` 也只在 local/test 生效，生产站点必须由 S2-IAM 会话派生。
 - `scripts/seed.py` 会先清空演示表再写入固定数据；库名不含 `demo` 或 `test` 时拒绝执行，避免误清真实库。
 - 清洗器对未闭合的 `<script>` 会按浏览器语义丢弃其后内容（安全，但可能造成正文截断）；正常闭合与自闭合标签不受影响。
