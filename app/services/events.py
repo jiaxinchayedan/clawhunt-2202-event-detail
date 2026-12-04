@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.iam.base import Viewer
 from app.models.event import Event, EventSignup
 from app.schemas.event import AgendaItem, EventDetail, Guest, MySignup, Recap
-from app.services.sanitize import sanitize_html
+from app.services.sanitize import sanitize_html, validate_media_url
 from app.services.signup_state import decide_signup_state, remaining_seats
 
 MAX_GALLERY = 9
@@ -48,9 +48,12 @@ def get_my_signup(db: Session, event_id: uuid.UUID, viewer: Viewer) -> EventSign
 def _clean_gallery(raw: object) -> list[str]:
     if not isinstance(raw, list):
         return []
-    return [str(item) for item in raw if isinstance(item, str) and item.strip()][
-        :MAX_GALLERY
-    ]
+    gallery: list[str] = []
+    for item in raw:
+        url = validate_media_url(item) if isinstance(item, str) else None
+        if url:
+            gallery.append(url)
+    return gallery[:MAX_GALLERY]
 
 
 def _clean_guests(raw: object) -> list[Guest]:
@@ -67,11 +70,7 @@ def _clean_guests(raw: object) -> list[Guest]:
             Guest(
                 name=str(name),
                 title=str(item["title"]) if item.get("title") is not None else None,
-                avatar_url=(
-                    str(item["avatar_url"])
-                    if item.get("avatar_url") is not None
-                    else None
-                ),
+                avatar_url=validate_media_url(item.get("avatar_url")),
             )
         )
     return guests
@@ -105,14 +104,14 @@ def build_event_detail(
         and event.recap_published
         and event.recap_html
     ):
-        recap_html = sanitize_html(event.recap_html)
+        recap_html = sanitize_html(event.recap_html).strip()
         if recap_html:
             recap = Recap(html=recap_html)
 
     return EventDetail(
         id=event.id,
         title=event.title,
-        cover_url=event.cover_url,
+        cover_url=validate_media_url(event.cover_url),
         gallery=_clean_gallery(event.gallery),
         detail_html=sanitize_html(event.detail_html),
         start_at=event.start_at,

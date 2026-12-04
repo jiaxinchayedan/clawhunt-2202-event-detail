@@ -2,7 +2,7 @@
 """Shared test fixtures.
 
 Tests run against a real PostgreSQL 16 database. The database itself is created
-on demand from TEST_DATABASE_URL (default: local demo cluster on port 55432).
+on demand from TEST_DATABASE_URL (default: local cluster on port 5432).
 Each test runs in a transaction that is rolled back, so tests are isolated.
 """
 from __future__ import annotations

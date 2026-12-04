@@ -13,14 +13,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app.db.session import SessionLocal  # noqa: E402
+from app.db.session import SessionLocal, engine  # noqa: E402
 from app.models.event import Event, EventSignup  # noqa: E402
 from fixtures.seed_demo import seed_demo  # noqa: E402
 from sqlalchemy import delete  # noqa: E402
 
 
+def _database_name() -> str:
+    return (engine.url.database or "").lower()
+
+
 def main() -> None:
+    database = _database_name()
+    if "demo" not in database and "test" not in database:
+        raise SystemExit(
+            f"refusing to reset non-demo database: {database!r}; "
+            "set DATABASE_URL to a database whose name contains demo or test"
+        )
     now = datetime.now(timezone.utc)
+    print(f"target database: {database}")
     with SessionLocal() as session:
         # Demo-only reset: the seed script is intentionally idempotent.
         session.execute(delete(EventSignup))

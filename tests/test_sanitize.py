@@ -39,6 +39,20 @@ def test_all_allowed_tags_survive():
         assert f"<{tag}" in cleaned
 
 
+def test_all_allowed_tags_survive_with_exact_output():
+    raw = (
+        "<p>p</p><strong>s</strong><em>e</em><ul><li>u</li></ul>"
+        "<ol><li>o</li></ol><h3>h</h3>line<br>next"
+        '<img src="https://cdn.example.test/b.png">'
+    )
+    expected = (
+        "<p>p</p><strong>s</strong><em>e</em><ul><li>u</li></ul>"
+        "<ol><li>o</li></ol><h3>h</h3>line<br>next"
+        '<img src="https://cdn.example.test/b.png">'
+    )
+    assert sanitize_html(raw) == expected
+
+
 def test_unknown_tags_removed_but_text_kept():
     cleaned = sanitize_html("<div><span>保留文字</span></div>")
     assert "保留文字" in cleaned
@@ -127,3 +141,19 @@ def test_entity_encoded_markup_is_escaped_not_executed():
 def test_data_url_image_is_dropped():
     cleaned = sanitize_html('<img src="data:image/png;base64,AAAA">')
     assert "<img" not in cleaned
+
+
+def test_private_ip_and_credential_image_urls_are_rejected():
+    for src in (
+        "http://127.0.0.1/a.png",
+        "http://169.254.169.254/latest/meta-data",
+        "http://localhost/a.png",
+        "http://localhost./a.png",
+        "http://127.1/a.png",
+        "http://0177.0.0.1/a.png",
+        "http://2130706433/a.png",
+        "http://0x7f000001/a.png",
+        "https://user:pass@cdn.example.test/a.png",
+    ):
+        cleaned = sanitize_html(f'<img src="{src}">')
+        assert "<img" not in cleaned, src

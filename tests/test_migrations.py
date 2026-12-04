@@ -26,6 +26,10 @@ AUDIT_COLUMNS = {
 ADMIN_URL = os.getenv(
     "TEST_ADMIN_URL", "postgresql://postgres@127.0.0.1:5432/postgres"
 )
+TEST_DATABASE_URL = os.getenv(
+    "TEST_DATABASE_URL",
+    "postgresql+psycopg://postgres@127.0.0.1:5432/demo2202_test",
+)
 
 
 def _admin_connect():
@@ -57,7 +61,7 @@ def temp_database():
     name = f"demo2202_mig_{uuid.uuid4().hex[:8]}"
     with _admin_connect() as conn:
         conn.execute(f'CREATE DATABASE "{name}"')
-    url = f"postgresql+psycopg://postgres@127.0.0.1:5432/{name}"
+    url = str(make_url(TEST_DATABASE_URL).set(database=name))
     try:
         yield url
     finally:

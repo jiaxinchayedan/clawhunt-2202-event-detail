@@ -5,6 +5,8 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
+import pytest
+
 from fixtures.seed_demo import make_event, make_signup
 
 EXPECTED_FIELDS = {
@@ -77,3 +79,16 @@ def test_guest_and_agenda_shapes(db, client, clock):
     body = client.get(f"/api/mini/events/{event.id}").json()
     assert set(body["guests"][0]) == {"name", "title", "avatar_url"}
     assert set(body["agenda"][0]) == {"time", "topic"}
+
+
+def test_iam_stub_fails_closed_outside_local(monkeypatch):
+    import app.api.deps as deps
+    from app.core.config import Settings
+
+    monkeypatch.setattr(
+        deps,
+        "settings",
+        Settings(database_url="postgresql+psycopg://x/y", app_env="production"),
+    )
+    with pytest.raises(RuntimeError):
+        deps.get_viewer(object())

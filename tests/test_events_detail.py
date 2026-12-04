@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 
+import pytest
 
 from app.api.deps import get_viewer
 from app.iam.base import Viewer
@@ -63,7 +64,7 @@ def test_public_event_returns_full_detail(db, client, clock):
 
     assert body["id"] == str(event.id)
     assert body["title"] == "虚构活动：详情字段"
-    assert len(body["gallery"]) == 9
+    assert body["gallery"] == gallery[:9]
     assert body["remaining"] == 2
     assert body["capacity"] == 3
     assert body["confirmed_count"] == 1
@@ -182,3 +183,45 @@ def test_detail_html_is_sanitized_on_read(db, client, clock):
     assert "<script" not in html.lower()
     assert "onerror" not in html.lower()
     assert "<p>安全</p>" in html
+
+
+def test_media_urls_are_validated(db, client, clock):
+    event = make_event(
+        db,
+        clock.value,
+        id=uuid.uuid4(),
+        cover_url="javascript:alert(1)",
+        gallery=[
+            "https://cdn.example.test/ok.png",
+            "javascript:alert(2)",
+            "http://127.0.0.1/private.png",
+            "http://169.254.169.254/latest/meta-data",
+        ],
+        guests=[{"name": "虚构嘉宾", "avatar_url": "http://127.0.0.1/a.png"}],
+    )
+    body = client.get(f"/api/mini/events/{event.id}").json()
+    assert body["cover_url"] is None
+    assert body["gallery"] == ["https://cdn.example.test/ok.png"]
+    assert body["guests"][0]["avatar_url"] is None
+
+
+@pytest.mark.parametrize(
+    "ended,recap_published,recap_html",
+    [
+        (True, False, "<p>回顾</p>"),
+        (False, True, "<p>回顾</p>"),
+        (True, True, ""),
+        (True, True, "   "),
+    ],
+    ids=["not_published", "not_ended", "empty_html", "whitespace_html"],
+)
+def test_recap_requires_ended_published_and_nonempty(
+    db, client, clock, ended, recap_published, recap_html
+):
+    kwargs = {"recap_published": recap_published, "recap_html": recap_html}
+    if ended:
+        kwargs["start_at"] = clock.value - timedelta(days=2)
+        kwargs["end_at"] = clock.value - timedelta(hours=1)
+    event = make_event(db, clock.value, id=uuid.uuid4(), **kwargs)
+    body = client.get(f"/api/mini/events/{event.id}").json()
+    assert body["recap"] is None

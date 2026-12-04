@@ -12,6 +12,7 @@ import uuid
 
 from fastapi import HTTPException, Request, status
 
+from app.core.config import settings
 from app.iam.base import Viewer
 
 ORG_ID = uuid.UUID("11111111-1111-4111-8111-111111111111")
@@ -56,7 +57,14 @@ def viewer_from_request(request: Request) -> Viewer:
     """Resolve a viewer; anonymous requests remain readable for public events."""
     token = _bearer_token(request)
     if token is None:
-        raw_site = request.headers.get("x-site-id")
+        # X-Site-Id is a local/test convenience only. In any real deployment
+        # the site must come from the authenticated S2-IAM session, never from
+        # a client-controlled header.
+        raw_site = (
+            request.headers.get("x-site-id")
+            if settings.app_env in ("local", "test")
+            else None
+        )
         site_id = SITE_A
         if raw_site:
             try:

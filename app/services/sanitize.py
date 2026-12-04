@@ -8,6 +8,7 @@ unknown tags and comments - is removed.
 """
 from __future__ import annotations
 
+import ipaddress
 from html import escape
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -22,7 +23,7 @@ MAX_HTML_LENGTH = 200_000
 
 
 def _safe_image_src(value: str | None) -> str | None:
-    if not value:
+    if not isinstance(value, str) or not value:
         return None
     candidate = value.strip()
     if not candidate:
@@ -35,6 +36,47 @@ def _safe_image_src(value: str | None) -> str | None:
     if parsed.scheme.lower() not in ("http", "https"):
         return None
     if not parsed.netloc:
+        return None
+    return candidate
+
+
+def validate_media_url(value: str | None) -> str | None:
+    """Public URL validator for cover/gallery/avatar and img[src].
+
+    Only absolute http/https URLs with a public host are allowed. Credentials,
+    localhost and private/loopback/link-local IP literals are rejected so a
+    stored link cannot be used as an internal-network probe when rendered.
+    """
+    candidate = _safe_image_src(value)
+    if candidate is None:
+        return None
+    parsed = urlparse(candidate)
+    if parsed.username or parsed.password:
+        return None
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host or host in {"localhost", "localhost.localdomain"}:
+        return None
+    # Browsers accept integer/hex/legacy-octal/short IPv4 hosts; reject all
+    # numeric forms and dotted numeric forms (127.1, 0177.0.0.1).
+    if host.isdigit() or host.startswith("0x"):
+        return None
+    parts = host.split(".")
+    if all(part.isdigit() for part in parts if part != "") and any(
+        part != "" for part in parts
+    ):
+        return None
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return candidate
+    if (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    ):
         return None
     return candidate
 
@@ -64,7 +106,7 @@ class _WhitelistParser(HTMLParser):
             return
         if tag == "img":
             attr_map = {name.lower(): value for name, value in attrs}
-            src = _safe_image_src(attr_map.get("src"))
+            src = validate_media_url(attr_map.get("src"))
             if src:
                 self.parts.append(f'<img src="{escape(src, quote=True)}">')
             return

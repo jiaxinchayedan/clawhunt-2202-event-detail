@@ -14,7 +14,6 @@ from dataclasses import dataclass
 class Settings:
     database_url: str
     app_env: str
-    iam_mode: str
 
 
 def load_settings() -> Settings:
@@ -24,7 +23,6 @@ def load_settings() -> Settings:
             "postgresql+psycopg://postgres@127.0.0.1:5432/demo2202",
         ),
         app_env=os.getenv("APP_ENV", "local"),
-        iam_mode=os.getenv("IAM_MODE", "stub"),
     )
 
 

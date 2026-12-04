@@ -2,6 +2,8 @@
 """Acceptance criterion 4: response JSON never contains contact keys."""
 from __future__ import annotations
 
+import json
+import re
 import uuid
 
 import pytest
@@ -11,6 +13,9 @@ from app.schemas.event import EventDetail, Guest
 from fixtures.seed_demo import make_event, make_signup
 
 BANNED_KEY_PARTS = ("phone", "mobile", "email", "wechat")
+PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+WECHAT_RE = re.compile(r"(?:wechat|weixin|微信)\s*[:：=]?\s*[A-Za-z][A-Za-z0-9_-]{4,}", re.I)
 
 
 def walk_keys(value, path="$"):
@@ -34,11 +39,11 @@ def test_response_has_no_contact_keys(db, client, clock):
                 "name": "虚构嘉宾",
                 "title": "虚构头衔",
                 "avatar_url": "https://cdn.example.test/a.png",
-                "phone": "13800000000",
-                "mobile": "13900000000",
+                "phone": "10000000000",
+                "mobile": "10000000001",
                 "email": "guest@example.test",
                 "wechat": "demo-wechat",
-                "contact_phone": "13700000000",
+                "contact_phone": "10000000002",
             }
         ],
         agenda=[{"time": "14:00", "topic": "议题", "speaker_email": "x@example.test"}],
@@ -55,9 +60,16 @@ def test_response_has_no_contact_keys(db, client, clock):
         if any(part in path.rsplit(".", 1)[-1].lower() for part in BANNED_KEY_PARTS)
     ]
     assert offending == []
-    serialized = str(body).lower()
-    assert "13800000000" not in serialized
+    serialized = json.dumps(body, ensure_ascii=False).lower()
+    assert "10000000000" not in serialized
+    assert "10000000002" not in serialized
     assert "guest@example.test" not in serialized
+    assert "demo-wechat" not in serialized
+    # Value-layer scan: even if a key sneaks through, contact-looking values
+    # must not appear anywhere in the serialized response.
+    assert not PHONE_RE.search(serialized)
+    assert not EMAIL_RE.search(serialized)
+    assert not WECHAT_RE.search(serialized)
     assert "demo-wechat" not in serialized
 
 

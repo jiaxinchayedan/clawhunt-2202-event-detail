@@ -18,10 +18,12 @@ def get_now() -> datetime:
 
 
 def get_viewer(request: Request) -> Viewer:
-    # Fail fast outside local/test: the stub's demo tokens must never become a
-    # production authentication path when S2-IAM is not wired yet.
-    if settings.iam_mode == "stub" and settings.app_env not in ("local", "test"):
-        raise RuntimeError("IAM stub is not allowed when APP_ENV is not local/test")
+    # Fail closed: the stub must never become an authentication path outside
+    # local/test. Deployments must wire S2-IAM and replace this dependency.
+    if settings.app_env not in ("local", "test"):
+        raise RuntimeError(
+            "IAM stub is only allowed when APP_ENV is local/test; wire S2-IAM first"
+        )
     return viewer_from_request(request)
 
 

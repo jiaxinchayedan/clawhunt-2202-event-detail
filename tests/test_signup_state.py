@@ -262,6 +262,13 @@ def test_non_public_event_needs_verified_member():
     assert decision.state is SignupState.NEED_AUTH
 
 
+def test_unknown_access_level_is_treated_as_non_public():
+    """access_level is an open string; anything other than public needs auth."""
+    event = make_event(access_level="internal_preview", capacity=5)
+    decision = decide_signup_state(event, None, make_viewer(verified=False), NOW)
+    assert decision.state is SignupState.NEED_AUTH
+
+
 def test_remaining_never_negative():
     event = make_event(capacity=2, confirmed_count=5)
     assert remaining_seats(event) == 0
