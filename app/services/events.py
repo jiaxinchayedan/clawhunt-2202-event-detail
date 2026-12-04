@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.iam.base import Viewer
 from app.models.event import Event, EventSignup
 from app.schemas.event import AgendaItem, EventDetail, Guest, MySignup, Recap
+from app.services.redact import redact_contact_text
 from app.services.sanitize import sanitize_html, validate_media_url
 from app.services.signup_state import decide_signup_state, remaining_seats
 
@@ -68,8 +69,12 @@ def _clean_guests(raw: object) -> list[Guest]:
             continue
         guests.append(
             Guest(
-                name=str(name),
-                title=str(item["title"]) if item.get("title") is not None else None,
+                name=redact_contact_text(str(name)) or "",
+                title=(
+                    redact_contact_text(str(item["title"]))
+                    if item.get("title") is not None
+                    else None
+                ),
                 avatar_url=validate_media_url(item.get("avatar_url")),
             )
         )
@@ -87,7 +92,9 @@ def _clean_agenda(raw: object) -> list[AgendaItem]:
         topic = item.get("topic")
         if time_value is None or topic is None:
             continue
-        agenda.append(AgendaItem(time=str(time_value), topic=str(topic)))
+        agenda.append(
+            AgendaItem(time=str(time_value), topic=redact_contact_text(str(topic)) or "")
+        )
     return agenda
 
 
@@ -104,22 +111,22 @@ def build_event_detail(
         and event.recap_published
         and event.recap_html
     ):
-        recap_html = sanitize_html(event.recap_html).strip()
+        recap_html = redact_contact_text(sanitize_html(event.recap_html).strip())
         if recap_html:
             recap = Recap(html=recap_html)
 
     return EventDetail(
         id=event.id,
-        title=event.title,
+        title=redact_contact_text(event.title) or "",
         cover_url=validate_media_url(event.cover_url),
         gallery=_clean_gallery(event.gallery),
-        detail_html=sanitize_html(event.detail_html),
+        detail_html=redact_contact_text(sanitize_html(event.detail_html)) or "",
         start_at=event.start_at,
         end_at=event.end_at,
         signup_start_at=event.signup_start_at,
         signup_end_at=event.signup_end_at,
-        venue_name=event.venue_name,
-        venue_note=event.venue_note,
+        venue_name=redact_contact_text(event.venue_name),
+        venue_note=redact_contact_text(event.venue_note),
         event_type=event.event_type,
         access_level=event.access_level,
         capacity=event.capacity,
@@ -141,5 +148,5 @@ def build_event_detail(
         ),
         signup_state=decision.state,
         signup_state_label=decision.label,
-        last_reject_note=decision.last_reject_note,
+        last_reject_note=redact_contact_text(decision.last_reject_note),
     )

@@ -18,7 +18,7 @@
 
 ```text
 $ python -m pytest -q
-76 passed, 1 warning in 6.02s
+79 passed, 1 warning in 6.22s
 ```
 
 1 条 warning 来自 starlette 对 httpx 的兼容提示，不影响测试结果。
@@ -27,10 +27,10 @@ $ python -m pytest -q
 
 | 文件 | 结果 | 覆盖 |
 |---|---|---|
-| `tests/test_signup_state.py` | 37 passed | 10 态各 1 例、状态集合全覆盖、8 组优先级冲突、10 条文案字面断言、当秒边界、拒绝后重报、未知 access_level 视为非公开 |
+| `tests/test_signup_state.py` | 39 passed | 10 态各 1 例、状态集合全覆盖、8 组优先级冲突、10 条文案字面断言、当秒边界、拒绝后重报、未知 access_level 视为非公开、public 大小写不敏感、未知报名状态视为无有效报名 |
 | `tests/test_sanitize.py` | 15 passed | script/onerror/javascript:/data:/iframe/style/注释/实体编码/双重编码、HTML 注释夹带、全部 on* 属性、自闭合与未闭合标签、控制字符、私网/短写/十进制/十六进制/八进制 IP/凭据 URL、九标签精确输出 |
 | `tests/test_events_detail.py` | 14 passed | 三类 404 且响应体相等、字段、名额、候补、need_auth、recap 四种缺失条件、媒体 URL 校验、读取时清洗、接口级 last_reject_note |
-| `tests/test_no_pii.py` | 3 passed | 递归键检查、值层电话/邮箱/微信正则扫描、Guest/EventDetail extra=forbid |
+| `tests/test_no_pii.py` | 4 passed | 递归键检查、值层电话/邮箱/微信正则扫描、自由文本联系方式脱敏、Guest/EventDetail extra=forbid |
 | `tests/test_migrations.py` | 2 passed | 临时库 upgrade → downgrade -1 → upgrade、七字段与业务列 |
 | `tests/test_contract.py` | 5 passed | 字段集合、ISO 8601 偏移、候补序号、嘉宾/议程形状、非 local 环境 IAM stub 失败关闭 |
 

@@ -269,6 +269,18 @@ def test_unknown_access_level_is_treated_as_non_public():
     assert decision.state is SignupState.NEED_AUTH
 
 
+def test_access_level_public_is_case_insensitive():
+    event = make_event(access_level="Public", capacity=5)
+    decision = decide_signup_state(event, None, make_viewer(verified=False), NOW)
+    assert decision.state is SignupState.CAN_SIGNUP
+
+
+def test_unknown_signup_status_is_treated_as_no_active_signup():
+    event = make_event(capacity=5)
+    decision = decide_signup_state(event, signup("pending"), make_viewer(), NOW)
+    assert decision.state is SignupState.CAN_SIGNUP
+
+
 def test_remaining_never_negative():
     event = make_event(capacity=2, confirmed_count=5)
     assert remaining_seats(event) == 0

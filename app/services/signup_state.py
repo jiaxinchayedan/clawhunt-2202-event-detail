@@ -87,7 +87,8 @@ def decide_signup_state(
     if event.signup_end_at is not None and now >= event.signup_end_at:
         return SignupDecision(SignupState.CLOSED, STATE_LABELS[SignupState.CLOSED])
 
-    if event.access_level != PUBLIC_ACCESS_LEVEL and not viewer.is_member_verified:
+    access_level = str(event.access_level or "").strip().lower()
+    if access_level != PUBLIC_ACCESS_LEVEL and not viewer.is_member_verified:
         return SignupDecision(SignupState.NEED_AUTH, STATE_LABELS[SignupState.NEED_AUTH])
 
     if my_signup is not None and my_signup.status in MY_SIGNUP_STATES:
