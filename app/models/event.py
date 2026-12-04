@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,6 +27,7 @@ class Event(Base, AuditMixin):
         CheckConstraint(
             "waitlist_count >= 0", name="ck_events_waitlist_non_negative"
         ),
+        Index("ix_events_site_status", "site_id", "status"),
     )
 
     title: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -73,6 +74,9 @@ class Event(Base, AuditMixin):
 
 class EventSignup(Base, AuditMixin):
     __tablename__ = "event_signups"
+    __table_args__ = (
+        Index("ix_event_signups_event_user", "event_id", "user_id"),
+    )
 
     event_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),

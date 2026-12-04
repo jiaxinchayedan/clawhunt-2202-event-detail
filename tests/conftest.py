@@ -35,6 +35,10 @@ TEST_ADMIN_URL = os.getenv(
 
 def _ensure_database() -> None:
     target = make_url(TEST_DATABASE_URL)
+    if "test" not in (target.database or "").lower():
+        raise RuntimeError(
+            f"refusing to drop/create non-test database: {target.database!r}"
+        )
     admin = make_url(TEST_ADMIN_URL)
     with psycopg.connect(
         host=admin.host,

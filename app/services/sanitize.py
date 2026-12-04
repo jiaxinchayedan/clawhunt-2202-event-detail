@@ -14,7 +14,10 @@ from urllib.parse import urlparse
 
 ALLOWED_TAGS = {"p", "img", "strong", "em", "ul", "ol", "li", "h3", "br"}
 VOID_TAGS = {"img", "br"}
-DROP_CONTENT_TAGS = {"script", "style", "iframe", "object", "embed"}
+# Only script/style need their text content removed. Container tags such as
+# object/embed/iframe are dropped as tags while their already-sanitized
+# children are kept, so an unclosed embed cannot swallow the rest of the body.
+DROP_CONTENT_TAGS = {"script", "style"}
 MAX_HTML_LENGTH = 200_000
 
 
@@ -22,7 +25,11 @@ def _safe_image_src(value: str | None) -> str | None:
     if not value:
         return None
     candidate = value.strip()
-    if not candidate or any(ch in candidate for ch in ("\n", "\r", "\t", " ")):
+    if not candidate:
+        return None
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in candidate):
+        return None
+    if any(ch in candidate for ch in ("\n", "\r", "\t", " ")):
         return None
     parsed = urlparse(candidate)
     if parsed.scheme.lower() not in ("http", "https"):
@@ -65,6 +72,11 @@ class _WhitelistParser(HTMLParser):
         self.parts.append(f"<{tag}>")
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = tag.lower()
+        if tag in DROP_CONTENT_TAGS:
+            # <script src="x"/> is an empty element: drop the tag only, do not
+            # enter content-drop mode (there is no closing tag to leave it).
+            return
         self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag: str) -> None:

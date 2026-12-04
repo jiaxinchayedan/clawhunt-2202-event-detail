@@ -135,6 +135,100 @@ def test_state_labels_cover_every_state():
     assert all(label.strip() for label in STATE_LABELS.values())
 
 
+EXPECTED_LABELS = {
+    SignupState.ENDED: "已结束",
+    SignupState.NOT_OPEN: "报名未开始",
+    SignupState.CLOSED: "报名已截止",
+    SignupState.NEED_AUTH: "完成会员认证后可报名",
+    SignupState.SIGNED: "已报名",
+    SignupState.WAITLISTED: "候补中",
+    SignupState.REVIEWING: "审核中",
+    SignupState.CAN_SIGNUP: "立即报名",
+    SignupState.CAN_WAITLIST: "加入候补",
+    SignupState.FULL: "名额已满",
+}
+
+
+@pytest.mark.parametrize(
+    "state,label", list(EXPECTED_LABELS.items()), ids=[s.value for s in EXPECTED_LABELS]
+)
+def test_label_literals(state, label):
+    """Literal assertions stop a wrong label from being self-certified."""
+    assert STATE_LABELS[state] == label
+
+
+CONFLICTS = [
+    (
+        "ended_beats_signed",
+        dict(end_at=NOW - timedelta(seconds=1)),
+        signup("signed"),
+        True,
+        SignupState.ENDED,
+    ),
+    (
+        "closed_beats_need_auth",
+        dict(signup_end_at=NOW, access_level="member"),
+        None,
+        False,
+        SignupState.CLOSED,
+    ),
+    (
+        "not_open_beats_need_auth",
+        dict(signup_start_at=NOW + timedelta(hours=1), access_level="member"),
+        None,
+        False,
+        SignupState.NOT_OPEN,
+    ),
+    (
+        "need_auth_beats_signed",
+        dict(access_level="member"),
+        signup("signed"),
+        False,
+        SignupState.NEED_AUTH,
+    ),
+    (
+        "signed_beats_full",
+        dict(capacity=1, confirmed_count=1),
+        signup("signed"),
+        True,
+        SignupState.SIGNED,
+    ),
+    (
+        "waitlisted_beats_full",
+        dict(capacity=1, confirmed_count=1),
+        signup("waitlisted"),
+        True,
+        SignupState.WAITLISTED,
+    ),
+    (
+        "reviewing_beats_full",
+        dict(capacity=1, confirmed_count=1),
+        signup("reviewing"),
+        True,
+        SignupState.REVIEWING,
+    ),
+    (
+        "can_signup_beats_waitlist",
+        dict(capacity=2, confirmed_count=0, waitlist_enabled=True),
+        None,
+        True,
+        SignupState.CAN_SIGNUP,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "name,event_overrides,my_signup,verified,expected",
+    CONFLICTS,
+    ids=[case[0] for case in CONFLICTS],
+)
+def test_priority_conflicts_are_locked(name, event_overrides, my_signup, verified, expected):
+    event = make_event(**event_overrides)
+    decision = decide_signup_state(event, my_signup, make_viewer(verified), NOW)
+    assert decision.state is expected
+    assert decision.label == EXPECTED_LABELS[expected]
+
+
 def test_boundary_signup_start_second_is_open():
     event = make_event(signup_start_at=NOW)
     decision = decide_signup_state(event, None, make_viewer(), NOW)

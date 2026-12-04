@@ -100,6 +100,39 @@ def test_signed_viewer_sees_signed_state(db, client, clock):
     assert body["my_signup"]["status"] == "signed"
 
 
+def test_rejected_viewer_can_reapply_with_note(db, client, clock):
+    event = make_event(db, clock.value, id=uuid.uuid4(), capacity=3, confirmed_count=0)
+    make_signup(
+        db,
+        event,
+        status="rejected",
+        last_reject_note="上次名额已满，欢迎再次报名",
+    )
+    response = client.get(f"/api/mini/events/{event.id}")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["signup_state"] == "can_signup"
+    assert body["last_reject_note"] == "上次名额已满，欢迎再次报名"
+    assert body["my_signup"]["status"] == "rejected"
+
+
+def test_rejected_viewer_gets_no_note_when_full(db, client, clock):
+    event = make_event(
+        db,
+        clock.value,
+        id=uuid.uuid4(),
+        capacity=1,
+        confirmed_count=1,
+        waitlist_enabled=True,
+    )
+    make_signup(db, event, status="rejected", last_reject_note="历史拒绝原因")
+    response = client.get(f"/api/mini/events/{event.id}")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["signup_state"] == "can_waitlist"
+    assert body["last_reject_note"] is None
+
+
 def test_unverified_viewer_needs_auth_for_member_event(db, client, clock):
     from app.main import app
 

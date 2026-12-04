@@ -61,6 +61,10 @@ python scripts/seed.py
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
+Windows 上若 `createdb` 不在 PATH，可使用完整路径
+`"C:\Program Files\PostgreSQL\16\bin\createdb.exe"`，或先用 psql 执行
+`CREATE DATABASE demo2202;`。`scripts/seed.py` 会先清空演示表再写入固定 ID 的虚构数据，重复执行结果一致。
+
 启动后：`http://127.0.0.1:8000/healthz` 返回 `{"status":"ok"}`，OpenAPI 文档在 `/docs`。
 
 ## 演示令牌（全虚构）
@@ -159,16 +163,16 @@ python -m pytest -q
 实测结果（2026-12-04）：
 
 ```text
-40 passed, 1 warning in 5.58s
+63 passed, 1 warning in 5.38s
 ```
 
 1 条 warning 来自当前环境 starlette 对 httpx 的兼容提示，不影响测试结果。
 
 | 测试文件 | 用例数 | 覆盖内容 |
 |---|---|---|
-| `tests/test_signup_state.py` | 18 | 10 种状态各至少 1 例、状态集合全覆盖、当秒边界、拒绝后重报 |
-| `tests/test_sanitize.py` | 6 | script/onerror/javascript:/iframe/style/注释/实体转义 |
-| `tests/test_events_detail.py` | 7 | 三类 404、字段、名额、候补、need_auth、recap、读取时清洗 |
+| `tests/test_signup_state.py` | 36 | 10 种状态各至少 1 例、状态集合全覆盖、10 条中文文案字面断言、8 组优先级冲突、当秒边界、拒绝后重报 |
+| `tests/test_sanitize.py` | 9 | script/onerror/javascript:/iframe/style/注释/实体转义、自闭合 script 与未闭合 embed 不吞正文、控制字符 src |
+| `tests/test_events_detail.py` | 9 | 三类 404、字段、名额、候补、need_auth、recap、读取时清洗、拒绝后重报的接口级 last_reject_note |
 | `tests/test_no_pii.py` | 3 | 递归键检查、Guest 与 EventDetail 的 extra=forbid |
 | `tests/test_migrations.py` | 2 | upgrade → downgrade -1 → upgrade、七字段与业务列 |
 | `tests/test_contract.py` | 4 | 字段集合、ISO 8601 偏移、候补序号、嘉宾/议程形状 |

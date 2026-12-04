@@ -62,3 +62,23 @@ def test_malformed_html_does_not_raise():
     cleaned = sanitize_html("<p><strong>unclosed<img src='https://x.test/a.png'>")
     assert isinstance(cleaned, str)
     assert "<strong>" in cleaned
+
+
+def test_self_closing_script_does_not_swallow_following_content():
+    cleaned = sanitize_html(
+        '<p>before</p><script src="x"/><p>after</p>'
+    )
+    assert "<p>before</p>" in cleaned
+    assert "<p>after</p>" in cleaned
+
+
+def test_unclosed_embed_does_not_swallow_following_content():
+    cleaned = sanitize_html(
+        '<object data="x"></object><embed src="y"><p>after</p>'
+    )
+    assert "<p>after</p>" in cleaned
+
+
+def test_control_characters_in_image_src_are_rejected():
+    cleaned = sanitize_html('<img src="https://x.test/a.png\x00">')
+    assert "<img" not in cleaned

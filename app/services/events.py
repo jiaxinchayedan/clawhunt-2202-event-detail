@@ -105,7 +105,9 @@ def build_event_detail(
         and event.recap_published
         and event.recap_html
     ):
-        recap = Recap(html=sanitize_html(event.recap_html))
+        recap_html = sanitize_html(event.recap_html)
+        if recap_html:
+            recap = Recap(html=recap_html)
 
     return EventDetail(
         id=event.id,
