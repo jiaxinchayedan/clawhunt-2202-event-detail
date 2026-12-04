@@ -2,6 +2,8 @@
 """Acceptance criterion 2: script tags and onerror attributes are stripped."""
 from __future__ import annotations
 
+import re
+
 from app.services.sanitize import ALLOWED_TAGS, sanitize_html
 
 
@@ -82,3 +84,29 @@ def test_unclosed_embed_does_not_swallow_following_content():
 def test_control_characters_in_image_src_are_rejected():
     cleaned = sanitize_html('<img src="https://x.test/a.png\x00">')
     assert "<img" not in cleaned
+
+
+def test_html_comments_cannot_smuggle_event_handlers():
+    payloads = [
+        '<!-- --><img src="https://x.test/a.png" onerror="alert(1)">',
+        '<!--><img src="https://x.test/a.png" onerror="alert(1)">',
+        '<!--<img src="https://x.test/a.png" onerror="alert(1)">-->',
+        '<!--[if IE]><img src=x onerror=alert(1)><![endif]--><p>ok</p>',
+        '<!--><script>alert(1)</script><p>ok</p>',
+    ]
+    for raw in payloads:
+        cleaned = sanitize_html(raw)
+        assert "<script" not in cleaned.lower()
+        assert "onerror" not in cleaned.lower()
+        assert "onclick" not in cleaned.lower()
+        assert not re.search(r"\son[a-z]+\s*=", cleaned.lower())
+
+
+def test_every_event_handler_attribute_is_stripped():
+    cleaned = sanitize_html(
+        '<p onclick="a()" onmouseover="b()" onfocus="c()">x</p>'
+        '<img src="https://x.test/a.png" onload="d()" onerror="e()">'
+    )
+    assert "<p>x</p>" in cleaned
+    assert '<img src="https://x.test/a.png">' in cleaned
+    assert not re.search(r"\son[a-z]+\s*=", cleaned.lower())
