@@ -13,7 +13,7 @@ from app.schemas.event import EventDetail, Guest
 from fixtures.seed_demo import make_event, make_signup
 
 BANNED_KEY_PARTS = ("phone", "mobile", "email", "wechat")
-PHONE_RE = re.compile(r"(?<!\d)1\d{10}(?!\d)")
+PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 WECHAT_RE = re.compile(
     r"(?:wechat|weixin|微信)\s*[:：=]?\s*[A-Za-z][A-Za-z0-9_-]{4,}", re.I
@@ -80,12 +80,12 @@ def test_free_text_contacts_are_redacted(db, client, clock):
         db,
         clock.value,
         id=uuid.uuid4(),
-        title="虚构活动 10000000003",
-        venue_name="场地 10000000004",
+        title="虚构活动 13800000003",
+        venue_name="场地 13800000004",
         venue_note="邮箱 boss@example.test；微信: demo_wx_123",
-        guests=[{"name": "嘉宾 10000000005", "title": "微信: guest_wx_123"}],
-        agenda=[{"time": "14:00", "topic": "联系 10000000006"}],
-        detail_html="<p>报名联系 10000000007 或 boss2@example.test</p>",
+        guests=[{"name": "嘉宾 13800000005", "title": "微信: guest_wx_123"}],
+        agenda=[{"time": "14:00", "topic": "联系 13800000006"}],
+        detail_html="<p>报名联系 13800000007 或 boss2@example.test</p>",
     )
     body = client.get(f"/api/mini/events/{event.id}").json()
     text = json.dumps(body, ensure_ascii=False)

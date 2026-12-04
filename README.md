@@ -218,7 +218,7 @@ python -m pytest -q
 ### 安全与运行边界
 
 - 媒体 URL（`cover_url`、`gallery`、嘉宾头像、`img[src]`）只接受 `http/https` 公共主机；`javascript:`、`data:`、`localhost`（含末尾点）、短写/十进制/十六进制/八进制 IP、私网/回环/链路本地 IP、带用户名密码的 URL 一律丢弃。这里只做字面量校验，不做 DNS 解析，因此无法识别解析到私网的域名。
-- 自由文本（标题、场地、嘉宾姓名/头衔、议程主题、`detail_html`、`recap.html`、`last_reject_note`）中的 11 位手机号、邮箱、`微信/wechat/weixin/wx:` 账号会替换为 `[联系方式已隐藏]`，覆盖“联系方式出现在值里”而不只是键名的情况。
+- 自由文本（标题、场地、嘉宾姓名/头衔、议程主题、`detail_html`、`recap.html`、`last_reject_note`）中的 11 位手机号（1[3-9] 开头）、邮箱、`微信/wechat/weixin/wx:` 账号会替换为 `[联系方式已隐藏]`，覆盖“联系方式出现在值里”而不只是键名的情况；脱敏是保守替换，含手机号形态数字的 URL 也会被替换。
 - `app/iam/stub.py` 仅允许 `APP_ENV=local/test`；其他环境 `get_viewer` 直接抛错，避免演示令牌进入生产。`X-Site-Id` 也只在 local/test 生效，生产站点必须由 S2-IAM 会话派生。
 - `scripts/seed.py` 会先清空演示表再写入固定数据；库名不含 `demo` 或 `test` 时拒绝执行，避免误清真实库。
 - 清洗器对未闭合的 `<script>` 会按浏览器语义丢弃其后内容（安全，但可能造成正文截断）；正常闭合与自闭合标签不受影响。

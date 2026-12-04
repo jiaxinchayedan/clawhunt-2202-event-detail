@@ -11,7 +11,7 @@ import re
 
 REDACTED = "[联系方式已隐藏]"
 
-PHONE_RE = re.compile(r"(?<!\d)1\d{10}(?!\d)")
+PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 WECHAT_RE = re.compile(
     r"(?:wechat|weixin|微信)\s*[:：=]?\s*[A-Za-z][A-Za-z0-9_-]{4,}", re.I

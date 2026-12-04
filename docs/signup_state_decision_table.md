@@ -44,7 +44,8 @@
 - `access_level`：大小写不敏感，只有 `public` 视为公开；未知值（如 `internal_preview`）一律按非公开处理，未认证用户得到 `need_auth`。
 - `my_signup.status`：只有 `signed`、`waitlisted`、`reviewing` 会映射到对应状态；`rejected`、`cancelled`、`pending` 等其他值视为“没有有效报名”，继续按名额判定。`rejected` 且当前可报名时额外返回 `last_reject_note`。
 - `capacity = 0`：表示没有名额，不解释为“不限名额”；此时按 `waitlist_enabled` 进入 `can_waitlist` 或 `full`。
-- 自由文本（`title`、`venue_name`、`venue_note`、嘉宾姓名/头衔、议程主题、`detail_html`、`recap.html`、`last_reject_note`）中的 11 位手机号、邮箱、`微信/wechat/weixin/wx:` 账号会替换为 `[联系方式已隐藏]`；这是值层脱敏，与键名白名单同时生效。
+- 自由文本（`title`、`venue_name`、`venue_note`、嘉宾姓名/头衔、议程主题、`detail_html`、`recap.html`、`last_reject_note`）中的 11 位手机号（1[3-9] 开头）、邮箱、`微信/wechat/weixin/wx:` 账号会替换为 `[联系方式已隐藏]`；这是值层脱敏，与键名白名单同时生效。脱敏是保守替换：若图片 URL 中正好包含手机号形态的 11 位数字，也会被替换。
+- 路径参数不是合法 UUID 时由 FastAPI 返回 422；这不泄露站点或活动信息。业务上的“未发布 / 已软删除 / 非本 site”三种情况仍统一返回 404。
 
 ## 不可见与脱敏
 
