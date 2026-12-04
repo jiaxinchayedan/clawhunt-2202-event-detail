@@ -1,0 +1,64 @@
+# -*- coding: utf-8 -*-
+"""Acceptance criterion 2: script tags and onerror attributes are stripped."""
+from __future__ import annotations
+
+from app.services.sanitize import ALLOWED_TAGS, sanitize_html
+
+
+def test_strip_script_and_onerror():
+    raw = (
+        '<p onclick="steal()">Hello <strong>world</strong>'
+        "<script>alert(1)</script>"
+        '<img src="https://cdn.example.test/a.png" onerror="alert(2)">'
+        '<img src="javascript:alert(3)">'
+        '<iframe src="https://evil.example.test"></iframe>'
+        "</p>"
+    )
+    cleaned = sanitize_html(raw)
+
+    assert "<script" not in cleaned.lower()
+    assert "onerror" not in cleaned.lower()
+    assert "javascript:" not in cleaned.lower()
+    assert "<iframe" not in cleaned.lower()
+    assert "alert(1)" not in cleaned
+    assert "alert(3)" not in cleaned
+    assert '<img src="https://cdn.example.test/a.png">' in cleaned
+    assert "<p>Hello <strong>world</strong>" in cleaned
+
+
+def test_all_allowed_tags_survive():
+    raw = (
+        "<p>p</p><strong>s</strong><em>e</em><ul><li>u</li></ul>"
+        "<ol><li>o</li></ol><h3>h</h3>line<br>next"
+        '<img src="https://cdn.example.test/b.png">'
+    )
+    cleaned = sanitize_html(raw)
+    for tag in ALLOWED_TAGS:
+        assert f"<{tag}" in cleaned
+
+
+def test_unknown_tags_removed_but_text_kept():
+    cleaned = sanitize_html("<div><span>保留文字</span></div>")
+    assert "保留文字" in cleaned
+    assert "<div" not in cleaned
+    assert "<span" not in cleaned
+
+
+def test_style_block_and_comments_removed():
+    cleaned = sanitize_html("<style>body{display:none}</style><!-- secret --><p>ok</p>")
+    assert "display:none" not in cleaned
+    assert "secret" not in cleaned
+    assert cleaned == "<p>ok</p>"
+
+
+def test_text_is_escaped():
+    cleaned = sanitize_html("<p>5 < 6 & 7 > 4</p>")
+    assert "&lt;" in cleaned
+    assert "&amp;" in cleaned
+    assert "< 6" not in cleaned
+
+
+def test_malformed_html_does_not_raise():
+    cleaned = sanitize_html("<p><strong>unclosed<img src='https://x.test/a.png'>")
+    assert isinstance(cleaned, str)
+    assert "<strong>" in cleaned

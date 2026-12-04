@@ -1,0 +1,174 @@
+# -*- coding: utf-8 -*-
+"""Acceptance criterion 1: one test case per signup_state (10 states)."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+
+from app.iam.base import Viewer
+from app.iam.stub import ORG_ID, SITE_A, USER_A_MEMBER
+from app.models.event import Event
+from app.services.signup_state import (
+    STATE_LABELS,
+    SignupState,
+    decide_signup_state,
+    remaining_seats,
+)
+
+NOW = datetime(2026, 3, 1, 2, 0, 0, tzinfo=timezone.utc)
+
+
+def make_event(**overrides) -> Event:
+    data = {
+        "org_id": ORG_ID,
+        "site_id": SITE_A,
+        "created_by": USER_A_MEMBER,
+        "title": "t",
+        "gallery": [],
+        "detail_html": "",
+        "start_at": NOW + timedelta(days=1),
+        "end_at": NOW + timedelta(days=1, hours=2),
+        "signup_start_at": NOW - timedelta(days=1),
+        "signup_end_at": NOW + timedelta(hours=12),
+        "event_type": "salon",
+        "access_level": "public",
+        "capacity": 10,
+        "confirmed_count": 0,
+        "waitlist_enabled": False,
+        "waitlist_count": 0,
+        "guests": [],
+        "agenda": [],
+        "recap_published": False,
+        "status": "published",
+    }
+    data.update(overrides)
+    return Event(**data)
+
+
+def make_viewer(verified: bool = True) -> Viewer:
+    return Viewer(
+        user_id=USER_A_MEMBER,
+        site_id=SITE_A,
+        is_authenticated=True,
+        is_member_verified=verified,
+    )
+
+
+def signup(status: str, note: str | None = None) -> SimpleNamespace:
+    return SimpleNamespace(status=status, last_reject_note=note)
+
+
+CASES = [
+    (
+        "ended",
+        dict(end_at=NOW - timedelta(seconds=1)),
+        None,
+        True,
+        SignupState.ENDED,
+    ),
+    (
+        "not_open",
+        dict(signup_start_at=NOW + timedelta(hours=1)),
+        None,
+        True,
+        SignupState.NOT_OPEN,
+    ),
+    (
+        "closed",
+        dict(signup_end_at=NOW),
+        None,
+        True,
+        SignupState.CLOSED,
+    ),
+    (
+        "need_auth",
+        dict(access_level="member"),
+        None,
+        False,
+        SignupState.NEED_AUTH,
+    ),
+    ("signed", {}, signup("signed"), True, SignupState.SIGNED),
+    ("waitlisted", {}, signup("waitlisted"), True, SignupState.WAITLISTED),
+    ("reviewing", {}, signup("reviewing"), True, SignupState.REVIEWING),
+    ("can_signup", {}, None, True, SignupState.CAN_SIGNUP),
+    (
+        "can_waitlist",
+        dict(capacity=1, confirmed_count=1, waitlist_enabled=True),
+        None,
+        True,
+        SignupState.CAN_WAITLIST,
+    ),
+    (
+        "full",
+        dict(capacity=1, confirmed_count=1, waitlist_enabled=False),
+        None,
+        True,
+        SignupState.FULL,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "case_name,event_overrides,my_signup,verified,expected",
+    CASES,
+    ids=[case[0] for case in CASES],
+)
+def test_each_signup_state_has_a_case(
+    case_name, event_overrides, my_signup, verified, expected
+):
+    event = make_event(**event_overrides)
+    decision = decide_signup_state(event, my_signup, make_viewer(verified), NOW)
+    assert decision.state == expected
+    assert decision.label == STATE_LABELS[expected]
+    assert decision.label.strip()
+
+
+def test_cases_cover_all_ten_states():
+    covered = {case[4] for case in CASES}
+    assert covered == set(SignupState)
+
+
+def test_state_labels_cover_every_state():
+    assert set(STATE_LABELS) == set(SignupState)
+    assert all(label.strip() for label in STATE_LABELS.values())
+
+
+def test_boundary_signup_start_second_is_open():
+    event = make_event(signup_start_at=NOW)
+    decision = decide_signup_state(event, None, make_viewer(), NOW)
+    assert decision.state is SignupState.CAN_SIGNUP
+
+
+def test_boundary_signup_end_second_is_closed():
+    event = make_event(signup_end_at=NOW)
+    decision = decide_signup_state(event, None, make_viewer(), NOW)
+    assert decision.state is SignupState.CLOSED
+
+
+def test_boundary_event_end_second_is_ended():
+    event = make_event(end_at=NOW)
+    decision = decide_signup_state(event, None, make_viewer(), NOW)
+    assert decision.state is SignupState.ENDED
+
+
+def test_rejected_user_can_reapply_with_note():
+    event = make_event(capacity=3, confirmed_count=1)
+    decision = decide_signup_state(
+        event, signup("rejected", "名额已满，下次优先"), make_viewer(), NOW
+    )
+    assert decision.state is SignupState.CAN_SIGNUP
+    assert decision.last_reject_note == "名额已满，下次优先"
+
+
+def test_non_public_event_needs_verified_member():
+    event = make_event(access_level="closed_door", capacity=5)
+    decision = decide_signup_state(event, None, make_viewer(verified=False), NOW)
+    assert decision.state is SignupState.NEED_AUTH
+
+
+def test_remaining_never_negative():
+    event = make_event(capacity=2, confirmed_count=5)
+    assert remaining_seats(event) == 0
+    assert decide_signup_state(event, None, make_viewer(), NOW).state is SignupState.FULL

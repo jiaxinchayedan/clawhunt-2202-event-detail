@@ -1,0 +1,90 @@
+# -*- coding: utf-8 -*-
+"""Acceptance criterion 4: response JSON never contains contact keys."""
+from __future__ import annotations
+
+import uuid
+
+import pytest
+from pydantic import ValidationError
+
+from app.schemas.event import EventDetail, Guest
+from fixtures.seed_demo import make_event, make_signup
+
+BANNED_KEY_PARTS = ("phone", "mobile", "email", "wechat")
+
+
+def walk_keys(value, path="$"):
+    """Yield every key path in a nested JSON structure."""
+    if isinstance(value, dict):
+        for key, child in value.items():
+            yield f"{path}.{key}"
+            yield from walk_keys(child, f"{path}.{key}")
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            yield from walk_keys(child, f"{path}[{index}]")
+
+
+def test_response_has_no_contact_keys(db, client, clock):
+    event = make_event(
+        db,
+        clock.value,
+        id=uuid.uuid4(),
+        guests=[
+            {
+                "name": "虚构嘉宾",
+                "title": "虚构头衔",
+                "avatar_url": "https://cdn.example.test/a.png",
+                "phone": "13800000000",
+                "mobile": "13900000000",
+                "email": "guest@example.test",
+                "wechat": "demo-wechat",
+                "contact_phone": "13700000000",
+            }
+        ],
+        agenda=[{"time": "14:00", "topic": "议题", "speaker_email": "x@example.test"}],
+    )
+    make_signup(db, event, status="signed", waitlist_seq=None)
+
+    response = client.get(f"/api/mini/events/{event.id}")
+    assert response.status_code == 200
+    body = response.json()
+
+    offending = [
+        path
+        for path in walk_keys(body)
+        if any(part in path.rsplit(".", 1)[-1].lower() for part in BANNED_KEY_PARTS)
+    ]
+    assert offending == []
+    serialized = str(body).lower()
+    assert "13800000000" not in serialized
+    assert "guest@example.test" not in serialized
+    assert "demo-wechat" not in serialized
+
+
+def test_guest_schema_rejects_extra_contact_fields():
+    with pytest.raises(ValidationError):
+        Guest(name="虚构", phone="13800000000")
+
+
+def test_event_detail_schema_rejects_extra_contact_fields():
+    base = {
+        "id": uuid.uuid4(),
+        "title": "t",
+        "gallery": [],
+        "detail_html": "",
+        "start_at": "2026-03-01T00:00:00Z",
+        "end_at": "2026-03-02T00:00:00Z",
+        "event_type": "salon",
+        "access_level": "public",
+        "capacity": 1,
+        "confirmed_count": 0,
+        "remaining": 1,
+        "waitlist_enabled": False,
+        "waitlist_count": 0,
+        "guests": [],
+        "agenda": [],
+        "signup_state": "can_signup",
+        "signup_state_label": "立即报名",
+    }
+    with pytest.raises(ValidationError):
+        EventDetail(**base, contact_email="x@example.test")
