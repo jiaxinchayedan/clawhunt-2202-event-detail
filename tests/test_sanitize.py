@@ -110,3 +110,20 @@ def test_every_event_handler_attribute_is_stripped():
     assert "<p>x</p>" in cleaned
     assert '<img src="https://x.test/a.png">' in cleaned
     assert not re.search(r"\son[a-z]+\s*=", cleaned.lower())
+
+
+def test_entity_encoded_markup_is_escaped_not_executed():
+    payloads = [
+        "&lt;script&gt;alert(1)&lt;/script&gt;",
+        "&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;",
+        "&#60;script&#62;alert(1)&#60;/script&#62;",
+    ]
+    for raw in payloads:
+        cleaned = sanitize_html(raw)
+        assert "<script" not in cleaned.lower()
+        assert cleaned.startswith("&lt;") or "&amp;lt;" in cleaned or "&lt;" in cleaned
+
+
+def test_data_url_image_is_dropped():
+    cleaned = sanitize_html('<img src="data:image/png;base64,AAAA">')
+    assert "<img" not in cleaned

@@ -163,7 +163,7 @@ python -m pytest -q
 实测结果（2026-12-04）：
 
 ```text
-65 passed, 1 warning in 5.74s
+67 passed, 1 warning in 5.78s
 ```
 
 1 条 warning 来自当前环境 starlette 对 httpx 的兼容提示，不影响测试结果。
@@ -171,7 +171,7 @@ python -m pytest -q
 | 测试文件 | 用例数 | 覆盖内容 |
 |---|---|---|
 | `tests/test_signup_state.py` | 36 | 10 种状态各至少 1 例、状态集合全覆盖、10 条中文文案字面断言、8 组优先级冲突、当秒边界、拒绝后重报 |
-| `tests/test_sanitize.py` | 11 | script/onerror/javascript:/iframe/style/注释/实体转义、HTML 注释夹带 onerror 反例、全部 on* 事件属性、自闭合 script 与未闭合 embed 不吞正文、控制字符 src |
+| `tests/test_sanitize.py` | 13 | script/onerror/javascript:/data:/iframe/style/注释/实体转义、HTML 注释夹带 onerror 反例、全部 on* 事件属性、实体编码与双重编码、自闭合 script 与未闭合 embed 不吞正文、控制字符 src |
 | `tests/test_events_detail.py` | 9 | 三类 404、字段、名额、候补、need_auth、recap、读取时清洗、拒绝后重报的接口级 last_reject_note |
 | `tests/test_no_pii.py` | 3 | 递归键检查、Guest 与 EventDetail 的 extra=forbid |
 | `tests/test_migrations.py` | 2 | upgrade → downgrade -1 → upgrade、七字段与业务列 |
